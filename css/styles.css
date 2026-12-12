@@ -48,7 +48,8 @@ body {
   line-height: 1.28;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  /* clip no crea un contenedor de scroll: sticky funciona también en Safari iOS. */
+  overflow-x: clip;
 }
 
 h1, h2, h3, p { margin: 0; font-weight: 300; }
@@ -619,25 +620,7 @@ button { font: inherit; color: inherit; }
   list-style: none;
 }
 .grid > .card { grid-column: span 2; }
-/* Última fila incompleta: sus tarjetas se ensanchan hasta ocupar todo el ancho,
-   con la misma altura que el resto (--px y --shift recolocan foto y texto). */
-@media (min-width: 1025px) {
-  .grid > .card:nth-last-child(2):nth-child(3n + 1),
-  .grid > .card:last-child:nth-child(3n + 2) {
-    grid-column: span 3;
-    aspect-ratio: 3 / 2;
-    --px: calc(100cqw / 825);
-    --shift: 112.5;
-  }
-}
-@media (min-width: 641px) and (max-width: 1024px) {
-  .grid > .card:last-child:nth-child(2n + 1) {
-    grid-column: span 4;
-    aspect-ratio: 2 / 1;
-    --px: calc(100cqw / 1100);
-    --shift: 250;
-  }
-}
+
 
 /* líneas horizontales a sangre, como en el diseño */
 .grid::before,
@@ -677,17 +660,8 @@ button { font: inherit; color: inherit; }
   color: var(--accent);
 }
 
-/* Al pasar el ratón por el "+", la forma del retrato se extiende hasta ocupar toda
-   la tarjeta y el retrato crece un poco. --blob-scale es la escala de la forma y
-   --zoom la del retrato; se registran como números para poder animarlas. */
-@property --blob-scale { syntax: "<number>"; inherits: true; initial-value: 1; }
-@property --zoom { syntax: "<number>"; inherits: true; initial-value: 1; }
-@media (hover: hover) {
-  .card:not(.is-open):has(.card__toggle:hover) .card__pic { --blob-scale: 2.8; --zoom: 1.04; }
-}
-
-.card__pic { transition: opacity 0.5s var(--ease), --blob-scale 0.9s var(--soft), --zoom 1.4s var(--soft); }
-
+/* El retrato permanece estable durante el hover y al abrir/cerrar la ficha.
+   Solo la primera entrada en pantalla anima su posición. */
 .card__pic,
 .card__lines {
   position: absolute;
@@ -705,12 +679,9 @@ button { font: inherit; color: inherit; }
 .grid > .card:nth-child(n + 28) { --blob: 0.03; }
 .card__pic {
   background: rgba(0, 0, 0, var(--blob, 0.24));
-  transform: scale(var(--blob-scale));
-  transition: opacity 0.5s var(--ease), --blob-scale 0.9s var(--soft), --zoom 0.9s var(--soft);
+  transition: opacity 0.35s var(--ease);
 }
 .card__pic img {
-  /* compensa la escala de la forma, para que el retrato solo crezca lo que marca --zoom */
-  transform: scale(calc(var(--zoom) / var(--blob-scale)));
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -738,6 +709,7 @@ button { font: inherit; color: inherit; }
   line-height: normal;
   white-space: pre;
   pointer-events: none;
+  transition: opacity 0.35s var(--ease);
 }
 /* dos líneas: nombre (1er span) y apellido (2º span) */
 .card__name span { position: absolute; left: 0; letter-spacing: -0.06em; }
@@ -756,25 +728,7 @@ button { font: inherit; color: inherit; }
 }
 .card__name .a--first { margin-left: 0; }
 
-.card__bio {
-  /* mismo margen a izquierda y derecha, y por debajo del botón de cerrar */
-  position: absolute;
-  left: calc(32 * var(--px));
-  right: calc(32 * var(--px));
-  top: calc(92 * var(--px));
-  max-height: calc(240 * var(--px));
-  overflow: hidden;
-  font-size: calc(24 * var(--px) * var(--fit, 1));
-  line-height: 1.33;
-  letter-spacing: -0.06em;
-  text-align: justify;
-  hyphens: auto;
-  color: var(--bio, var(--accent));
-  opacity: 0;
-  transform: translateY(calc(14 * var(--px)));
-  transition: opacity 0.4s var(--ease), transform 0.6s var(--ease);
-  pointer-events: none;
-}
+
 
 .card__toggle {
   position: absolute;
@@ -801,8 +755,8 @@ button { font: inherit; color: inherit; }
   fill: currentColor;
   transition: transform 0.5s var(--ease);
 }
-@media (hover: hover) {
-  .card__toggle:hover { background: var(--accent); color: var(--grey); }
+@media (hover: hover) and (pointer: fine) {
+  .card.is-visible:not(.is-entering) .card__toggle:hover { background: var(--accent); color: var(--grey); }
 }
 
 /* Líneas blancas de cada tarjeta: dos trazos en L que se dibujan al llegar con
@@ -831,9 +785,12 @@ button { font: inherit; color: inherit; }
 .page:not(.no-js) .card:not(.is-visible) .card__pic,
 .page:not(.no-js) .card:not(.is-visible) .card__name,
 .page:not(.no-js) .card:not(.is-visible) .card__toggle { opacity: 0; }
-.card.is-visible .card__pic { --rise: 44; animation: card-rise 1.5s var(--soft) 0.3s backwards; }
-.card.is-visible .card__name { --rise: 26; animation: card-rise 1.4s var(--soft) 0.5s backwards; }
-.card.is-visible .card__toggle { animation: card-fade 1s var(--soft) 0.9s backwards; }
+.card.is-entering .card__pic { --rise: 44; animation: card-rise 1.5s var(--soft) 0.3s backwards; }
+.card.is-entering .card__name { --rise: 26; animation: card-rise 1.4s var(--soft) 0.5s backwards; }
+.card.is-entering .card__toggle { animation: card-fade 1s var(--soft) 0.9s backwards; }
+/* Un botón aún invisible no recibe hover al desplazarse la página. */
+.page:not(.no-js) .card:not(.is-visible) .card__toggle,
+.card.is-entering .card__toggle { pointer-events: none; }
 
 /* Líneas horizontales a sangre: también se trazan de izquierda a derecha */
 .page:not(.no-js) .grid::before,
@@ -843,9 +800,8 @@ button { font: inherit; color: inherit; }
 
 .card.has-bio { cursor: pointer; }
 .card.has-bio .card__toggle { display: grid; }
-.card.is-open .card__pic { opacity: 0; --blob-scale: 1.04; --zoom: 1.04; }
+.card.is-open .card__pic { opacity: 0; }
 .card.is-open .card__lines { opacity: 0.3; transform: none; } /* tenue para que la bio se lea bien encima */
-.card.is-open .card__bio { opacity: 1; transform: none; transition-delay: 0.15s; }
 .card.is-open .card__toggle svg { transform: rotate(45deg); }
 .card.is-open .card__toggle { border-color: var(--bio, var(--accent)); color: var(--bio, var(--accent)); }
 
@@ -988,9 +944,510 @@ button { font: inherit; color: inherit; }
   .hero__light, .hero__smoke, .hero__lights i, .hero__route--dots path, .hero__route--flow path { animation: none; }
   .hero__route--flow { display: none; }
   .hero__shine { display: none; }
-  .card.is-visible .card__pic, .card.is-visible .card__name, .card.is-visible .card__toggle { animation: none; }
+  .card.is-entering .card__pic, .card.is-entering .card__name, .card.is-entering .card__toggle { animation: none; }
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
   }
+}
+
+
+/* =====================================
+   CATEGORÍAS DE PARTNERS
+   ===================================== */
+
+.partner-categories {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: calc(66 * var(--u)) calc(35 * var(--u)) 0 calc(40 * var(--u));
+  border: 1px solid var(--white);
+}
+
+.partner-categories__button {
+  min-width: 0;
+  padding: calc(20 * var(--u)) calc(12 * var(--u));
+  border: 0;
+  border-right: 1px solid rgba(255,255,255,0.5);
+  background: transparent;
+  color: var(--white);
+  font-family: inherit;
+  font-size: clamp(14px, calc(26 * var(--u)), 26px);
+  font-weight: 300;
+  cursor: pointer;
+  transition: background-color .25s, color .25s;
+}
+
+.partner-categories__button:last-child {
+  border-right: 0;
+}
+
+.partner-categories__button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #000;
+}
+
+.partner-categories__button:not([aria-pressed="true"]):hover {
+  background: rgba(255,255,255,0.12);
+}
+
+/* Las tarjetas empiezan justo bajo la barra */
+.grid {
+  margin-top: 0;
+}
+
+/* Ocultar tarjetas de categorías no seleccionadas */
+.grid > .card[hidden] {
+  display: none !important;
+}
+
+/* Sin JavaScript se muestra la lista original */
+.page.no-js .partner-categories {
+  display: none;
+}
+
+/* Adaptación a móviles */
+@media (max-width: 640px) {
+  .partner-categories {
+    display: flex;
+    overflow-x: auto;
+    margin: calc(56 * var(--u)) calc(37 * var(--u)) 0;
+  }
+
+  .partner-categories__button {
+    flex: 0 0 auto;
+    min-height: 48px;
+    padding: 12px 16px;
+  }
+}
+
+/* Móvil: las tres categorías se ven completas, sin desplazamiento horizontal. */
+@media (max-width: 640px) {
+  .partner-categories {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
+    margin: calc(56 * var(--u)) calc(37 * var(--u)) 0;
+  }
+  .partner-categories__button {
+    min-width: 0;
+    min-height: 72px;
+    padding: 10px 5px;
+    font-size: clamp(13px, 3vw, 16px);
+    line-height: 1.2;
+    white-space: normal;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .partner-categories__button[data-category="operators"] {
+    flex-direction: column;
+  }
+}
+
+
+/* =====================================================
+   CUARTA ESCENA — PORTFOLIO Y COINVERSORES
+   Logos ya editados: no se aplican filtros de color en CSS.
+   Portfolio: 600x200 px | Coinversores: 400x150 px
+   ===================================================== */
+.scene--4 {
+  gap: clamp(22px, 3.3vh, 46px);
+  padding-top: var(--header-h);
+}
+
+.hero-portfolio {
+  width: min(1050px, 94%);
+  flex: 0 0 auto;
+}
+
+.hero-portfolio__label,
+.hero-investors__label {
+  display: block;
+  font-size: clamp(20px, 1.8vw, 28px);
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+  color: rgba(255,255,255,.62);
+  margin-bottom: clamp(8px, 1.2vh, 15px);
+}
+
+.hero-portfolio__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(8px, 1.6vw, 22px);
+  align-items: center;
+}
+
+.hero-portfolio__more {
+  display: block;
+  margin-top: clamp(3px, .7vh, 8px);
+  font-size: clamp(12px, 1.15vw, 17px);
+  color: rgba(255,255,255,.62);
+}
+
+.hero-portfolio__logo {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  transition: opacity .2s ease;
+}
+.hero-portfolio__logo:hover { opacity: .75; }
+.hero-portfolio__logo img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 1;
+  object-fit: contain;
+}
+
+.hero-investors { width: 100%; flex: 0 0 auto; }
+.hero-investors__viewport { width: 100%; overflow-x: auto; overflow-y: hidden; }
+.hero-investors__viewport.is-ready { overflow: hidden; }
+.hero-investors__track { display: flex; width: max-content; align-items: center; }
+.hero-investors__set {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: max-content;
+  gap: clamp(6px, 1.5vw, 18px);
+  padding-right: clamp(6px, 1.5vw, 18px);
+}
+/* Escalas individuales: conservan la proporción del PNG y el alto de la fila.
+   Para ajustar una marca, cambia solo su --logo-scale (1 = tamaño original). */
+.hero-investors__item {
+  --logo-base: clamp(130px, 14.5vw, 205px);
+  --logo-scale: 1;
+  flex: 0 0 auto;
+  width: calc(var(--logo-base) * var(--logo-scale));
+  height: calc(var(--logo-base) * 0.375);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hero-investors__item[data-brand="a16z"]   { --logo-scale: 1.30; }
+.hero-investors__item[data-brand="yc"]     { --logo-scale: 1.15; }
+.hero-investors__item[data-brand="ef"]     { --logo-scale: 1.22; }
+.hero-investors__item[data-brand="base10"] { --logo-scale: 0.78; }
+.hero-investors__item[data-brand="nif"]    { --logo-scale: 1; }
+.hero-investors__item[data-brand="kfund"]  { --logo-scale: 1; }
+.hero-investors__item[data-brand="enzo"]   { --logo-scale: 0.90; }
+.hero-investors__item[data-brand="om-vc"]  { --logo-scale: 0.85; }
+.hero-investors__item img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 3;
+  object-fit: contain;
+}
+
+.hero-investors__track.is-ready {
+  animation: investors-scroll var(--marquee-duration, 28s) linear infinite;
+  will-change: transform;
+}
+@keyframes investors-scroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+/* Conservar el botón y su marco animado de main.js. */
+.scene--4 .scene__cta {
+  margin-top: clamp(0px, 1.2vh, 16px);
+  padding: 0 clamp(16px, 3vw, 50px);
+  font-size: clamp(25px, 2.8vw, 46px);
+}
+
+@media (max-width: 640px) {
+  .scene--4 {
+    gap: clamp(20px, 3.6vh, 35px);
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .hero-portfolio { width: min(340px, 92%); }
+  .hero-portfolio__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 15px;
+  }
+  .hero-portfolio__label,
+  .hero-investors__label { font-size: 20px; margin-bottom: 10px; }
+  .hero-investors__item { --logo-base: 137px; }
+  .scene--4 .scene__cta { font-size: 30px; margin-top: 5px; }
+}
+
+@media (max-height: 570px) {
+  .scene--4 { gap: 10px; }
+  .hero-portfolio__label,
+  .hero-investors__label { margin-bottom: 5px; }
+  .scene--4 .scene__cta { margin-top: 0; font-size: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-investors__track.is-ready { animation: none; will-change: auto; }
+  .hero-investors__viewport.is-ready { overflow-x: auto; }
+  .hero-investors__set + .hero-investors__set { display: none; }
+}
+
+
+/* =========================================
+   PRIMERA SLIDE — DOS CINTAS ANIMADAS
+   Dos filas independientes. Contenedores LIMITADOS al ancho de pantalla:
+   importante para que los encabezados permanezcan centrados y visibles.
+   ========================================= */
+
+.hero__stage > .hero-tickers {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(18px, 3.1svh, 36px);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(17px, 1.9svh, 23px);
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+}
+
+/* Las cintas solo están visibles en la primera pantalla. */
+.hero__stage[data-state="0"] > .hero-tickers {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.45s ease, visibility 0s;
+}
+
+/* La anchura se limita aquí. Sin esto el carrusel agranda su contenedor,
+   y el encabezado acaba centrado fuera de la pantalla. */
+.hero-ticker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hero-ticker__label {
+  flex: none;
+  display: block;
+  width: 100%;
+  margin: 0 0 11px;
+  color: #C0C5D0;
+  font-size: clamp(17px, 1.4vw, 21px);
+  line-height: 1.2;
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  text-align: center;
+}
+
+.hero-ticker__viewport {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right,
+    transparent 0%, #000 4%, #000 96%, transparent 100%);
+  mask-image: linear-gradient(to right,
+    transparent 0%, #000 4%, #000 96%, transparent 100%);
+}
+
+.hero-ticker__track,
+.hero-ticker__set {
+  display: flex;
+  align-items: center;
+  width: max-content;
+}
+
+.hero-ticker__set {
+  flex: 0 0 auto;
+  gap: clamp(34px, 3.15vw, 60px);
+  padding-right: clamp(34px, 3.15vw, 60px);
+}
+
+.hero-ticker__set a {
+  flex: none;
+  white-space: nowrap;
+  font-size: clamp(21px, 1.9vw, 28px);
+  line-height: 1.2;
+  color: #C6CBD5;
+  font-weight: 300;
+  letter-spacing: -0.035em;
+}
+
+/* Dos direcciones opuestas; velocidad real ajustada en js/hero-tickers.js. */
+.hero-ticker__track.is-ready {
+  animation: hero-ticker-move var(--ticker-duration, 140s) linear infinite;
+}
+.hero-ticker--right .hero-ticker__track.is-ready {
+  animation-direction: reverse;
+}
+@keyframes hero-ticker-move {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+@media (max-width: 640px) {
+  .hero__stage > .hero-tickers {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    gap: 14px;
+  }
+  .hero-ticker__label {
+    font-size: 14px;
+    margin-bottom: 7px;
+  }
+  .hero-ticker__set {
+    gap: 26px;
+    padding-right: 26px;
+  }
+  .hero-ticker__set a { font-size: 18px; }
+}
+
+@media (max-height: 540px) {
+  .hero__stage > .hero-tickers { bottom: 10px; gap: 8px; }
+  .hero-ticker__label { font-size: 13px; margin-bottom: 4px; }
+  .hero-ticker__set a { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-ticker__track.is-ready { animation: none; }
+  .hero-ticker__viewport { overflow-x: auto; }
+  .hero-ticker__set + .hero-ticker__set { display: none; }
+  .hero__stage > .hero-tickers { pointer-events: auto; }
+}
+
+
+/* ==========================================================================
+   THE PARTNER NETWORK — tres filas estáticas en escritorio
+   ========================================================================== */
+.network__intro .network__title {
+  width: min(calc(1510 * var(--u)), 100%);
+  font-size: clamp(26px, calc(48 * var(--u)), 62px);
+  line-height: 1.18;
+  letter-spacing: -0.055em;
+}
+.network-companies {
+  width: min(calc(1580 * var(--u)), 100%);
+  margin: calc(46 * var(--u)) auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(15 * var(--u));
+}
+.network-companies__row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: calc(9 * var(--u));
+}
+.network-company {
+  width: calc(132 * var(--u));
+  height: calc(76 * var(--u));
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 calc(132 * var(--u));
+  border-radius: 2px;
+  transition: opacity .18s ease;
+}
+.network-company img { width: 100%; height: 100%; object-fit: contain; }
+.network-company:hover { opacity: .68; }
+.page:not(.no-js) .network__intro > .network-companies { opacity: 1; transform: none; transition: none; }
+@media (max-width: 1024px) {
+  .network-companies { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px 10px; }
+  .network-companies__row { display: contents; }
+  .network-company { width: 100%; height: 50px; }
+}
+@media (max-width: 640px) {
+  .network__intro .network__title { font-size: clamp(25px, 6.4vw, 36px); }
+  .network-companies { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 7px 8px; margin-top: 26px; }
+  .network-company { height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .network-company { transition: none; } }
+
+/* Enlaces de las cintas: solo la zona de nombres acepta clics. */
+.hero__stage[data-state="0"] > .hero-tickers .hero-ticker__viewport { pointer-events: auto; }
+.hero__stage:not([data-state="0"]) > .hero-tickers .hero-ticker__viewport { pointer-events: none; }
+.hero-ticker__viewport:not(.is-link-activated):has(a:focus-visible) .hero-ticker__track,
+.hero-investors__viewport:hover .hero-investors__track,
+.hero-investors__viewport:focus-within .hero-investors__track { animation-play-state: paused; }
+@media (hover: hover) and (pointer: fine) {
+  .hero-ticker__viewport:hover:not(.is-link-activated) .hero-ticker__track {
+    animation-play-state: paused;
+  }
+}
+.hero-ticker__set a, .hero-investors__item { cursor: pointer; }
+.hero-ticker__set a:hover { color: #fff; }
+.hero-investors__item:hover { opacity: .8; }
+.hero-ticker__set a:focus-visible, .hero-investors__item:focus-visible { outline-offset: -2px; }
+
+/* Perfiles estructurados — diseño aprobado */
+.card .profile{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:5.7cqw;opacity:0;visibility:hidden;pointer-events:none;color:white;letter-spacing:-.025em;}
+.card.is-open .profile{opacity:1;visibility:visible;pointer-events:auto;}
+.card.is-open .card__name{opacity:0;}
+.card.is-open .card__lines{opacity:.075;}
+.card.is-open .card__toggle{z-index:5;}
+.card__toggle{z-index:5;}
+.profile-head{display:flex;gap:2.1cqw;align-items:center;padding-right:10cqw;padding-bottom:3.1cqw;border-bottom:1px solid #ffffff3b;margin-bottom:3.2cqw;}
+.profile-head h3{font-size:7.3cqw;line-height:1.04;font-weight:400;letter-spacing:-.055em;}
+.profile-link{flex-shrink:0;color:#aabaff;width:5.4cqw;height:5.4cqw;display:block;}
+.profile-link svg{width:100%;height:100%;}
+.profile dl{margin:0;display:grid;gap:3.1cqw;}
+.profile dl>div{display:grid;gap:.8cqw;}
+.profile dt{color:#afbdff;font-size:3.15cqw;letter-spacing:.035em;text-transform:uppercase;font-weight:500;}
+.profile dd{margin:0;font-size:3.85cqw;line-height:1.32;font-weight:300;}
+.profile .skills{display:flex;flex-wrap:wrap;gap:1.2cqw 1.4cqw;}
+.skills span{border:1px solid #ffffff55;padding:.85cqw 1.65cqw;font-size:3.1cqw;line-height:1.2;white-space:nowrap;}
+.card.is-open .card__pic{opacity:0;}
+.card.is-open .card__toggle{color:#afbdff;border-color:#afbdff;}
+.card__name{pointer-events:none;}
+
+@media(max-width:640px){.card .profile{padding:5.1cqw;}.profile-head{padding-bottom:2.8cqw;margin-bottom:2.8cqw;}.profile dl{gap:2.8cqw;}.profile dd{font-size:3.95cqw;}.profile dt{font-size:3.35cqw;}.skills span{font-size:3.25cqw;}}
+/* Los textos largos conservan todo el contenido y se ajustan dentro del cuadrado. */
+.card .profile { --profile-fit:1; box-sizing:border-box; overflow:hidden; overflow:clip; overscroll-behavior:auto; justify-content:safe center; transition:opacity .35s var(--ease),visibility .35s; }
+.card .profile-head {flex-shrink:0;gap:calc(2.1cqw * var(--profile-fit));padding-right: max(10cqw,38px);}
+.card .profile-head h3 {font-size:calc(7.3cqw * var(--profile-fit));overflow-wrap:anywhere;}
+.card .profile-link {width:max(5.4cqw,18px);height:max(5.4cqw,18px);}
+.card .profile-link:hover {color:white;}
+.card .profile-link:focus-visible {outline:2px solid #fff;outline-offset:3px;}
+.card .profile dl {flex-shrink:0;gap:calc(3.1cqw * var(--profile-fit));}
+.card .profile dl > div {gap:calc(.8cqw * var(--profile-fit));}
+.card .profile dt {font-size:calc(3.15cqw * var(--profile-fit));}
+.card .profile dd {font-size:calc(3.85cqw * var(--profile-fit));overflow-wrap:anywhere;}
+.card .profile .skills span {font-size:calc(3.1cqw * var(--profile-fit));white-space:normal;max-width:100%;}
+@media(max-width:640px){.card .profile dl{gap:calc(2.8cqw * var(--profile-fit));}.card .profile dd{font-size:calc(3.95cqw * var(--profile-fit));}.card .profile dt{font-size:calc(3.35cqw * var(--profile-fit));}.card .profile .skills span{font-size:calc(3.25cqw * var(--profile-fit));}}
+@media(prefers-reduced-motion:reduce){.card .profile{transition:none;}}
+
+
+/* Fase 1 — sincronización y navegación táctil. */
+.hero__stage.is-scrub > .hero-tickers { transition: none; }
+.is-intro .hero__stage[data-state="0"] > .hero-tickers {
+  animation: intro-fade .9s var(--soft) 3.5s backwards;
+}
+.hero__stage[data-tickers-visible="false"] > .hero-tickers .hero-ticker__viewport,
+.is-intro .hero-tickers .hero-ticker__viewport { pointer-events: none; }
+/* Los perfiles no son una zona de scroll. El gesto desplaza el documento. */
+.card, .card .profile { touch-action: pan-y; }
+.card { align-self: start; }
+.card .profile { overflow: hidden; overflow: clip; overscroll-behavior: auto; }
+.card.is-open .card__name, .card.is-open .card__pic { opacity: 0; }
+@media (max-width: 640px) {
+  .card__toggle, .partner-categories__button { touch-action: manipulation; }
+}
+/* Un viewport de poca altura (iPhone en horizontal) no debe cortar la escena. */
+@media (max-height: 520px) {
+  .hero__stage { min-height: 0; }
+  .scene--1 { padding-bottom: 105px; }
+  .scene--1 h1 { font-size: clamp(17px, 3vw, 29px); }
+  .scene--1 p { font-size: clamp(12px, 1.65vw, 17px); }
+  .scene--4 { gap: 7px; }
+  .hero-portfolio { width: min(660px, 88%); }
+  .hero-portfolio__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hero-portfolio__label, .hero-investors__label { font-size: 15px; margin-bottom: 3px; }
+  .hero-investors__item { --logo-base: 100px; }
+  .scene--4 .scene__cta { font-size: 22px; margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .card .profile { touch-action: auto; }
+  .is-intro .hero__stage > .hero-tickers { animation: none; }
 }
