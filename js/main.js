@@ -46,6 +46,7 @@
   var stage = document.querySelector(".hero__stage");
   var header = document.querySelector(".header");
   var scenes = Array.prototype.slice.call(document.querySelectorAll(".scene"));
+  var heroTickers = stage.querySelector(".hero-tickers");
   var backgrounds = Array.prototype.slice.call(stage.querySelectorAll(".hero__bg"));
   var fading = Array.prototype.slice.call(stage.querySelectorAll(".hero__light, .hero__smoke"));
   var bigs = Array.prototype.slice.call(stage.querySelectorAll(".hero__big"));
@@ -134,6 +135,17 @@
       scene.style.visibility = opacity > 0.01 ? "visible" : "hidden";
       scene.style.transform = "translate3d(0," + (-d * 90 * unit).toFixed(1) + "px,0)";
     });
+
+    // Cintas: mismo progreso que la escena 1, se desvanecen antes que el texto.
+    if (heroTickers) {
+      var tickerOpacity = clamp(1 - Math.abs(v) * 3.2);
+      var tickerVisible = tickerOpacity > 0.01;
+      heroTickers.style.opacity = tickerOpacity.toFixed(3);
+      heroTickers.style.visibility = tickerVisible ? "visible" : "hidden";
+      stage.setAttribute("data-tickers-visible", tickerVisible ? "true" : "false");
+      heroTickers.setAttribute("aria-hidden", tickerVisible ? "false" : "true");
+      if ("inert" in heroTickers) heroTickers.inert = !tickerVisible;
+    }
 
     // fondos: cada uno se funde sobre el anterior
     backgrounds.forEach(function (bg, i) {
@@ -290,26 +302,40 @@
   /* ------------------------------------------------------------------
      Tarjetas: el botón "+" muestra u oculta la bio del partner
      ------------------------------------------------------------------ */
-  function fitBio(bio) {
-    // si la bio es larga, reduce el cuerpo de letra hasta que quepa en la tarjeta
+  function fitBio(profile) {
+    var card = profile.closest(".card");
+    if (!card || !card.classList.contains("is-open") || !card.clientWidth) return;
+    card.style.removeProperty("min-height");
     var fit = 1;
-    bio.style.setProperty("--fit", fit);
-    while (bio.scrollHeight > bio.clientHeight + 1 && fit > 0.55) {
-      fit -= 0.04;
-      bio.style.setProperty("--fit", fit.toFixed(2));
+    profile.style.setProperty("--profile-fit", fit);
+    // Ajuste moderado; si todavía no cabe, crece la tarjeta, nunca un scroll interior.
+    while (profile.scrollHeight > profile.clientHeight + 1 && fit > 0.82) {
+      fit = Math.max(0.82, fit - 0.03);
+      profile.style.setProperty("--profile-fit", fit.toFixed(2));
+    }
+    if (profile.scrollHeight > profile.clientHeight + 1) {
+      card.style.minHeight = (profile.scrollHeight + 3) + "px";
     }
   }
 
   function setOpen(card, open) {
     var button = card.querySelector(".card__toggle");
-    var bio = card.querySelector(".card__bio");
+    var bio = card.querySelector(".profile");
     var name = card.getAttribute("data-name");
     if (!button || !bio) return;
+    // Si se interactúa durante la entrada, finalizarla de forma permanente.
+    // La apertura y el cierre solo cambian la opacidad, nunca reinician card-rise.
+    card.classList.remove("is-entering");
+    if (open && !card.classList.contains("is-visible")) {
+      card.classList.add("is-visible");
+      if (cardObserver) cardObserver.unobserve(card);
+    }
     card.classList.toggle("is-open", open);
     button.setAttribute("aria-expanded", open ? "true" : "false");
-    button.setAttribute("aria-label", (open ? "Hide bio of " : "Show bio of ") + name);
+    button.setAttribute("aria-label", (open ? "Hide profile of " : "Show profile of ") + name);
     bio.setAttribute("aria-hidden", open ? "false" : "true");
-    if (open) fitBio(bio);
+    if (open) { fitBio(bio); }
+    else { card.style.removeProperty("min-height"); }
   }
 
   // Si un nombre o apellido largo no cabe en su tarjeta, se reduce lo justo para que quepa.
@@ -338,7 +364,8 @@
     var spans = title ? title.querySelectorAll("span") : [];
     var first = spans[0] ? spans[0].textContent.trim() : "";
     var last = spans[1] ? spans[1].textContent.trim() : "";
-    var name = (first.charAt(0) + first.slice(1).toLowerCase() + " " + last).trim();
+    var profileName = card.querySelector(".profile-head h3");
+    var name = profileName ? profileName.textContent.trim() : (first.charAt(0) + first.slice(1).toLowerCase() + " " + last).trim();
     card.setAttribute("data-name", name);
     if (title && spans[0]) {
       title.setAttribute("aria-label", name);
@@ -360,7 +387,7 @@
     }
 
     // solo las tarjetas con texto en la bio muestran el botón "+"
-    var text = card.querySelector(".card__bio");
+    var text = card.querySelector(".profile");
     if (!text || !text.textContent.trim()) return;
     card.classList.add("has-bio");
     text.id = text.id || "bio-" + (index + 1);
@@ -370,11 +397,13 @@
     toggle.type = "button";
     toggle.setAttribute("aria-expanded", "false");
     toggle.setAttribute("aria-controls", text.id);
-    toggle.setAttribute("aria-label", "Show bio of " + name);
+    toggle.setAttribute("aria-label", "Show profile of " + name);
     toggle.innerHTML = PLUS;
     card.appendChild(toggle);
 
-    card.addEventListener("click", function () {
+    card.addEventListener("click", function (event) {
+      if (event.target.closest(".profile-link")) return;
+      if (card.classList.contains("is-open") && event.target.closest(".profile")) return;
       var opening = !card.classList.contains("is-open");
       // solo una bio abierta a la vez: al abrir una, las demás vuelven a su estado normal
       if (opening) {
@@ -392,12 +421,19 @@
     });
   });
 
+  document.addEventListener("anza:profiles-updated", function (event) {
+    (event.detail || []).forEach(function (card) {
+      if (!card.hidden) fitName(card);
+      if (card.classList.contains("is-open")) fitBio(card.querySelector(".profile"));
+    });
+  });
+
   fitNames();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNames);
-  window.addEventListener("load", fitNames);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitNames(); Array.prototype.forEach.call(document.querySelectorAll(".card.is-open .profile"), fitBio); });
+  window.addEventListener("load", function () { fitNames(); Array.prototype.forEach.call(document.querySelectorAll(".card.is-open .profile"), fitBio); });
   window.addEventListener("resize", function () {
     fitNames();
-    Array.prototype.forEach.call(document.querySelectorAll(".card.is-open .card__bio"), fitBio);
+    Array.prototype.forEach.call(document.querySelectorAll(".card.is-open .profile"), fitBio);
   });
 
   /* ------------------------------------------------------------------
@@ -441,7 +477,13 @@
         entering.forEach(function (entry, i) {
           cardObserver.unobserve(entry.target);
           window.setTimeout(function () {
-            entry.target.classList.add("is-visible");
+            var card = entry.target;
+            if (card.classList.contains("is-visible")) return;
+            if (card.hidden) { cardObserver.observe(card); return; }
+            card.classList.add("is-entering", "is-visible");
+            // La animación más larga dura 1.9 s incluyendo el retardo.
+            // Quitar la clase evita reproducirla al cerrar o cambiar de categoría.
+            window.setTimeout(function () { card.classList.remove("is-entering"); }, 1950);
             // líneas a sangre: la de arriba con la primera tarjeta, la de abajo con la última
             if (entry.target === cards[0]) grid.classList.add("is-in");
             if (entry.target === cards[cards.length - 1]) grid.classList.add("is-end");
